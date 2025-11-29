@@ -5,3 +5,10 @@ db.sqlite3
 
 # Virtual environment
 venv/
+
+
+
+# ML models
+*.pkl
+*.joblib
+*.sav
