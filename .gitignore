@@ -1,14 +1,19 @@
-# Python / Django
+# Python bytecode
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+
+# Django database
 db.sqlite3
 
 # Virtual environment
 venv/
 
-
-
 # ML models
 *.pkl
 *.joblib
 *.sav
+
+# IDE/editor files
+.vscode/
+.idea/
