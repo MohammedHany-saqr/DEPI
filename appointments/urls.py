@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import SignupPatient, SignupDoctor, Login, ProfileView, DoctorList, CreateAppointment, MyAppointments, PredictHeartDisease
+from .views import SignupPatient, SignupDoctor, Login, ProfileView, DoctorList, CreateAppointment, MyAppointments, PredictHeartDisease, PredictDiabetes
 
 urlpatterns = [
     path("signup/patient/", SignupPatient.as_view()),
@@ -11,5 +11,5 @@ urlpatterns = [
     path("appointments/mine/", MyAppointments.as_view()),
 
     path("predict/heart/", PredictHeartDisease.as_view()),
-    # path("predict/diabetes/", PredictDiabetes.as_view()),
+    path("predict/diabetes/", PredictDiabetes.as_view()),
 ]
