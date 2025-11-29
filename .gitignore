@@ -1,4 +1,7 @@
-# Byte-compiled / optimized / DLL files
+# Python / Django
 __pycache__/
-*.py[cod]
-*$py.class
+*.pyc
+db.sqlite3
+
+# Virtual environment
+venv/
