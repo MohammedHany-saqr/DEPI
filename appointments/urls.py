@@ -12,4 +12,5 @@ urlpatterns = [
 
     path("predict/heart/", PredictHeartDisease.as_view()),
     path("predict/diabetes/", PredictDiabetes.as_view()),
+    # path("chat/ai/", ChatAI.as_view()),    
 ]

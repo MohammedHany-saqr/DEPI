@@ -12,6 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
 import joblib
+from tensorflow.keras.models import load_model
 import numpy as np
 import os # <--- ADD THIS LINE
 import joblib
@@ -23,6 +24,21 @@ import random # For chat/tumor placeholders
 from scipy.stats import boxcox
 from .models import Doctor, PatientProfile, Appointment
 from .serializers import DoctorSerializer, PatientProfileSerializer, AppointmentSerializer
+from django.conf import settings
+import json
+import numpy as np
+import joblib
+from django.http import JsonResponse
+from django.shortcuts import render
+from tensorflow.keras.models import load_model
+import json
+import numpy as np
+from tensorflow.keras.models import load_model
+from tensorflow.keras.preprocessing import image
+from tensorflow.keras.applications.vgg16 import preprocess_input
+from django.http import JsonResponse
+from rest_framework.views import APIView
+from rest_framework.parsers import MultiPartParser, FormParser
 
 
 # ---------------- Helpers ----------------
@@ -214,7 +230,6 @@ class MyAppointments(APIView):
                         status=status.HTTP_200_OK)
 
 
-# appointments/views.py (REPLACE your existing PredictHeartDisease class with this)
 class PredictHeartDisease(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser]
@@ -307,11 +322,6 @@ class PredictHeartDisease(APIView):
             return Response({"error": f"Prediction failed due to data processing error: {str(e)}"}, 
                             status=status.HTTP_400_BAD_REQUEST)
         
-# ---------------- Diabetes Prediction ----------------
-# appointments/views.py (Final corrected PredictDiabetes class)
-# appointments/views.py (Final corrected PredictDiabetes class)
-# appointments/views.py (Final corrected PredictDiabetes class)
-
 class PredictDiabetes(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser]
@@ -414,3 +424,203 @@ class PredictDiabetes(APIView):
             traceback.print_exc()
             return Response({"error": f"Diabetes Prediction failed due to data processing error: {str(e)}"}, 
                             status=status.HTTP_400_BAD_REQUEST)
+        
+# # ---------------- HYPERTENSION ----------------
+
+model = joblib.load("models/hypertension_model.pkl")
+scaler = joblib.load("models/hyper_scaler.pkl")
+feature_order = joblib.load("models/features.pkl")
+
+
+# -----------------------------------------
+# UTILITY: Convert form/JSON input to vector
+# -----------------------------------------
+
+def preprocess_input(data_dict):
+    """
+    Convert incoming form or JSON data into the
+    proper numpy array (1, N) in correct feature order.
+    """
+    values = []
+
+    for feature in feature_order:
+        if feature not in data_dict:
+            raise ValueError(f"Missing required field: {feature}")
+        values.append(float(data_dict[feature]))
+
+    X = np.array(values).reshape(1, -1)
+    X_scaled = scaler.transform(X)
+    return X_scaled
+
+
+# -----------------------------------------
+# MAIN VIEW FOR FORM + API
+# -----------------------------------------
+
+def hypertension_predict(request):
+    if request.method == "GET":
+        # Render HTML form (optional)
+        return render(request, "predict_hypertension.html")
+
+    elif request.method == "POST":
+
+        # ---------------------------
+        # 1. Handle JSON request (API)
+        # ---------------------------
+        if request.headers.get("Content-Type") == "application/json":
+            try:
+                body = json.loads(request.body.decode("utf-8"))
+                X_scaled = preprocess_input(body)
+                pred = int(model.predict(X_scaled)[0])
+                return JsonResponse({
+                    "success": True,
+                    "prediction": pred,
+                    "meaning": "Hypertension" if pred == 1 else "No Hypertension"
+                })
+            except Exception as e:
+                return JsonResponse({"success": False, "error": str(e)}, status=400)
+
+        # -------------------------------
+        # 2. Handle standard HTML form POST
+        # -------------------------------
+        try:
+            # Convert POST form to dict
+            data = {feature: request.POST.get(feature) for feature in feature_order}
+
+            X_scaled = preprocess_input(data)
+            pred = int(model.predict(X_scaled)[0])
+
+            context = {
+                "prediction": pred,
+                "meaning": "Hypertension" if pred == 1 else "No Hypertension"
+            }
+
+            return render(request, "predict_hypertension.html", context)
+
+        except Exception as e:
+            return JsonResponse({"success": False, "error": str(e)}, status=400)
+
+# ---------------- BRAIN ----------------
+
+
+# # -------------------------------
+# # Load model & metadata ONCE
+# # -------------------------------
+# MODEL_PATH = "brain_tumor_vgg16_model.h5"
+# CLASS_INDICES_PATH = "class_indices.json"
+# PREPROCESS_INFO_PATH = "preprocessing.json"
+
+# model = load_model(MODEL_PATH)
+
+# with open(CLASS_INDICES_PATH) as f:
+#     class_indices = json.load(f)
+
+# with open(PREPROCESS_INFO_PATH) as f:
+#     preprocess_info = json.load(f)
+
+# # Reverse mapping (0→glioma, 1→meningioma, ...)
+# label_map = {v: k for k, v in class_indices.items()}
+
+
+# # =======================================================
+# #               BRAIN TUMOR PREDICT API
+# # =======================================================
+# class BrainTumorPredict(APIView):
+#     parser_classes = (MultiPartParser, FormParser)
+
+#     def post(self, request):
+#         try:
+#             # 1 — Ensure image exists
+#             if "image" not in request.FILES:
+#                 return JsonResponse({"error": "Image is required"}, status=400)
+
+#             img = request.FILES["image"]
+
+#             # 2 — Read preprocessing info
+#             img_size = preprocess_info.get("image_size", 224)
+
+#             # 3 — Load & preprocess image
+#             img_obj = image.load_img(img, target_size=(img_size, img_size))
+#             img_array = image.img_to_array(img_obj)
+#             img_array = np.expand_dims(img_array, axis=0)
+
+#             # Apply VGG16 preprocessing
+#             img_array = preprocess_input(img_array)
+
+#             # 4 — Predict
+#             pred = model.predict(img_array)[0]
+
+#             # Binary model → single sigmoid output
+#             probability = float(pred[0])
+#             label = "tumor" if probability >= 0.5 else "normal"
+
+#             return JsonResponse({
+#                 "prediction": label,
+#                 "probability": probability
+#             })
+
+#         except Exception as e:
+#             return JsonResponse({"error": str(e)}, status=500)
+
+# # ---------------- CHAT ----------------
+
+# # ---------------- الدالة المساعدة لنماذج الذكاء الاصطناعي (Gemini) ----------------
+# def get_gemini_response(prompt: str) -> str:
+#     # يجب أن يكون مفتاح API مُخزناً في متغيرات بيئة الخادم (كما في ملف .env)
+#     API_KEY = getattr(settings, "GEMINI_API_KEY", None)
+
+#     if not API_KEY:
+#         return "خطأ: مفتاح Gemini API غير موجود في إعدادات Django."
+
+#     # حاول استيراد مكتبة genai داخل الدالة لتجنب أخطاء التحليل الثابت إذا لم تكن مثبتة
+#     try:
+#         import genai
+#     except Exception:
+#         return "خطأ: مكتبة genai غير مثبتة على الخادم. قم بتثبيتها عبر 'pip install genai' أو أزل وظيفة الدردشة."
+
+#     # تهيئة Gemini API
+#     try:
+#         genai.configure(api_key=API_KEY)
+#     except Exception as e:
+#         return f"خطأ في التهيئة: {str(e)}"
+
+
+#     SYSTEM_PROMPT = """
+#     أنت مساعد طبي متخصص في مرض السكري وارتفاع ضغط الدم. مهمتك هي:
+#     1. تقديم إرشادات طبية آمنة.
+#     2. تفسير الأعراض.
+#     3. تقديم نصائح لنمط الحياة والتغذية.
+#     4. تذكير بمواعيد الأدوية.
+#     الرد يكون بلغة المستخدم (العربية) تلقائيًا.
+#     """
+    
+#     MODEL_NAME = "gemini-2.0-flash" 
+    
+#     try:
+#         model = genai.GenerativeModel(MODEL_NAME)
+        
+#         # هنا يمكنك بناء سجل المحادثة الكامل إذا كنت تريد السياق (للمحادثات الأطول)
+#         full_prompt = f"{SYSTEM_PROMPT}\nUser: {prompt}"
+#         response = model.generate_content(full_prompt)
+#         return response.text
+        
+#     except Exception as e:
+#         return f"خطأ في الاتصال بنموذج الذكاء الاصطناعي: {str(e)}"
+
+# # ---------------- فئة ChatAI (إضافة جديدة) ----------------
+
+# class ChatAI(APIView):
+#     """نقطة نهاية (Proxy) لمعالجة رسائل الدردشة عبر Gemini AI."""
+#     permission_classes = [IsAuthenticated]
+#     parser_classes = [JSONParser]
+
+#     def post(self, request):
+#         user_message = request.data.get("message", "").strip()
+        
+#         if not user_message:
+#             return Response({"reply": "الرجاء إدخال رسالة."}, status=status.HTTP_400_BAD_REQUEST)
+        
+#         # استدعاء دالة Gemini
+#         bot_reply = get_gemini_response(user_message)
+        
+#         return Response({"reply": bot_reply}, status=status.HTTP_200_OK)
