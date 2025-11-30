@@ -17,3 +17,5 @@ venv/
 # IDE/editor files
 .vscode/
 .idea/
+# Ignore virtual environment folder
+venv/
